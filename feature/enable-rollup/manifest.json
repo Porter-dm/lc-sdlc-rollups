@@ -1,0 +1,66 @@
+[
+  {
+    "name": "bioflow-parsers",
+    "version": "1.17.0.5801-feature-enable-rollup+aa90525"
+  },
+  {
+    "name": "lambda-auth0-audit-log",
+    "version": "1.6.0.329-feature-enable-rollup+319a814"
+  },
+  {
+    "name": "bb-terraform",
+    "version": "1.16.0.922-feature-enable-rollup+973336c"
+  },
+  {
+    "name": "hotfolder-microservices",
+    "version": "1.9.0.453-feature-enable-rollup+0c0d72a"
+  },
+  {
+    "name": "node-bio-bright",
+    "version": "3.32.0.3739-feature-enable-rollup+5edb5ba"
+  },
+  {
+    "name": "swagger-ui",
+    "version": "2.7.0.331-feature-enable-rollup+9ab544c"
+  },
+  {
+    "name": "biobright-webclient",
+    "version": "3.18.0.1937-feature-enable-rollup+eb06ed8"
+  },
+  {
+    "name": "databricks-ingestion",
+    "version": "1.16.0.1035-feature-enable-rollup+0b7b56d"
+  },
+  {
+    "name": "gozip",
+    "version": "2.4.0.84-feature-enable-rollup+9cce17e"
+  },
+  {
+    "name": "populate-data-models-bucket",
+    "version": "1.17.0.5801-feature-enable-rollup+aa90525"
+  },
+  {
+    "name": "Databricks Definitions",
+    "version": "1.17.0.5801-feature-enable-rollup+aa90525"
+  },
+  {
+    "name": "installer-windows,",
+    "version": "5.8.0.525-feature-enable-rollup+09e6292"
+  },
+  {
+    "name": "installer-linux,",
+    "version": "5.8.0.525-feature-enable-rollup+09e6292"
+  },
+  {
+    "name": "bb-monitoring-datadog",
+    "version": "0.12.0.313-feature-enable-rollup+f41f3a8"
+  },
+  {
+    "name": "s3-watcher",
+    "version": "1.6.0.78-feature-enable-rollup+d288688"
+  },
+  {
+    "name": "llc-watcher",
+    "version": "1.4.0.193-feature-enable-rollup+150201c"
+  }
+]

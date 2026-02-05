@@ -1,0 +1,414 @@
+step "deploy-lambda-auth0-audit-log-clone-1" {
+    name = "deploy-bb-terraform"
+
+    action "deploy-bb-terraform" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "bb-terraform"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-populate-secret" {
+    name = "deploy-populate-secret"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "populate-secret"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-biobright-webclient-clone-1" {
+    name = "deploy-hotfolder-microservices"
+
+    action "deploy-hotfolder-microservices" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "hotfolder-microservices"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "populate-data-models" {
+    name = "deploy-populate-data-models-bucket"
+    start_trigger = "StartWithPrevious"
+
+    action "populate-data-models-bucket" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "populate-data-models"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-bioflow-parsers" {
+    name = "deploy-bioflow-parsers"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "bioflow-parsers"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-databricks-ingestion" {
+    name = "deploy-databricks-ingestion"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "databricks-ingestion"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "worker-pool-healthcheck" {
+    name = "Worker Pool Healthcheck"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                $ErrorActionPreference = "Stop";
+                
+                # Define working variables
+                $octopusURL = $OctopusParameters["Octopus.Web.ServerUri"]
+                $header = @{ "X-Octopus-ApiKey" = $OctopusParameters["trigger_runbook_api_key"]}
+                $spaceName = "BioBright"
+                $Description = "Health check started from Powershell script"
+                $TimeOutAfterMinutes = 2
+                $MachineTimeoutAfterMinutes = 2
+                
+                # Choose an Environment, a set of machine names, or both.
+                $WorkerPool = $client_slug
+                $MachineNames = @()
+                
+                # Get space
+                $space = (Invoke-RestMethod -Method Get -Uri "$octopusURL/api/spaces/all" -Headers $header) | Where-Object {$_.Name -eq $spaceName}
+                
+                # Get Worker Pool
+                $WorkerPoolID = $null
+                if([string]::IsNullOrWhiteSpace($WorkerPool) -eq $False) 
+                {
+                    $WorkerPoolID += (Invoke-RestMethod -Method Get -Uri "$octopusURL/api/$($space.Id)/workerpools/all" -Headers $header) | Where-Object {$_.WorkerPoolType -eq 'StaticWorkerPool'} | Where-Object {$_.Name -eq $WorkerPool} | Select-Object -ExpandProperty Id -First 1
+                }
+                Write-Host "Worker Pool $($WorkerPool) id $($WorkerPoolID)"
+                Write-Host (Invoke-RestMethod -Method Get -Uri "$octopusURL/api/$($space.Id)/workerpools/$($WorkerPoolID)/workers" -Headers $header | Select-Object -ExpandProperty Items | Select-Object -ExpandProperty Id)
+                # Get MachineIds
+                $MachineIds = (Invoke-RestMethod -Method Get -Uri "$octopusURL/api/$($space.Id)/workerpools/$($WorkerPoolID)/workers" -Headers $header) | Select-Object -ExpandProperty Items | Select-Object -ExpandProperty Id
+                    # | Where-Object {$_.Name -eq $WorkerPool} # not needed since the worker uses "-bastion" but then WorkerPoolID is precise enough
+                Write-Host @($MachineIds)
+                
+                # Create json payload
+                $jsonPayload = @{
+                    SpaceId = "$($space.Id)"
+                    Name = "Health"
+                    Description = $Description
+                    Arguments = @{
+                        Timeout = "$([TimeSpan]::FromMinutes($TimeOutAfterMinutes))"
+                        MachineTimeout = "$([TimeSpan]::FromMinutes($MachineTimeoutAfterMinutes))"
+                        #EnvironmentId = $EnvironmentID
+                        MachineIds = @($MachineIds) # @("Workers-122")
+                    }
+                }
+                # Create health check task
+                function Perform-Healthcheck {
+                  $hcCompleted = $false
+                  $hcCallResponse = Invoke-RestMethod -Method Post -Uri "$octopusURL/api/$($space.Id)/tasks" -Body ($jsonPayload | ConvertTo-Json -Depth 10) -Headers $header
+                  #Write-Host $hcCallResponse
+                  $hcCallEndpoint = "$($octopusURL)$($hcCallResponse | Select-Object -ExpandProperty Links | Select-Object -ExpandProperty Self)"
+                  Write-Host "Waiting for completion of $($hcCallEndpoint)"
+                  while($hcCompleted -ne $true)
+                  {
+                    Start-Sleep 5
+                    $hcCompletedString = Invoke-RestMethod -Method Get -Uri $hcCallEndpoint -Headers $header | Select-Object -ExpandProperty IsCompleted
+                    Write-Host "Healthcheck finished? $($hcCompletedString)"
+                    $hcCompleted = ($hcCompletedString -eq 'True')
+                  }
+                  Write-Host "HC completed! Successful?"
+                  Start-Sleep 1
+                  $hcSuccess = Invoke-RestMethod -Method Get -Uri $hcCallEndpoint -Headers $header | Select-Object -ExpandProperty FinishedSuccessfully
+                  Write-Host $hcSuccess
+                  Return $hcSuccess
+                }
+                $hcSuccess = Perform-Healthcheck # 1st try
+                if($hcSuccess -eq $false)
+                {
+                  $hcSuccess = Perform-Healthcheck # 2nd try
+                }
+                if($hcSuccess -eq $false)
+                {
+                  $hcSuccess = Perform-Healthcheck # 3rd try
+                }
+                if($hcSuccess -eq $false)
+                {
+                  Fail-Step @"
+                .
+                Bastion Tentacle healthcheck failure, feel free to:
+                  a) terminate bastion, reapply, hope it works :)
+                  b) check journalctl or /var/log/cloud-init-output.log using SSM on bastion
+                "@
+                }
+                #if($?)
+                #{
+                #  Write-Host "Health check triggered, waiting before the next step…"
+                #  Start-Sleep 30
+                #}
+                EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "PowerShell"
+            OctopusUseBundledTooling = "False"
+        }
+        worker_pool = "hosted-ubuntu"
+    }
+}
+
+step "data-model-attributes" {
+    name = "deploy-Databricks Definitions"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "data-model-attributes"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-gozip" {
+    name = "deploy-gozip"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "gozip"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-hotfolder-microservices-clone-1" {
+    name = "deploy-node-bio-bright"
+
+    action "deploy-node-bio-bright" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "node-bio-bright"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-biobright-webclient" {
+    name = "deploy-biobright-webclient"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "biobright-webclient"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-node-bio-bright-clone-1" {
+    name = "deploy-swagger-ui"
+    start_trigger = "StartWithPrevious"
+
+    action "deploy-swagger-ui" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "Always"
+            Octopus.Action.DeployRelease.ProjectId = "swagger-ui"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-bioflow-database-clone-1" {
+    name = "deploy-lambda-auth0-audit-log"
+    start_trigger = "StartWithPrevious"
+
+    action "deploy-lambda-auth0-audit-log" {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "lambda-auth0-audit-log"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-installer-windows" {
+    name = "deploy-installer-windows"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "IfNotCurrentVersion"
+            Octopus.Action.DeployRelease.ProjectId = "installer-windows"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-installer-macos-arm64" {
+    name = "deploy-installer-macos-arm64"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "IfNotCurrentVersion"
+            Octopus.Action.DeployRelease.ProjectId = "installer-macos-arm64"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-installer-linux" {
+    name = "deploy-installer-linux"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "IfNotCurrentVersion"
+            Octopus.Action.DeployRelease.ProjectId = "installer-linux"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-bb-monitoring-datadog" {
+    name = "deploy-bb-monitoring-datadog"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "bb-monitoring-datadog"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-s3-watcher" {
+    name = "deploy-s3-watcher"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "s3-watcher"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-llc-watcher" {
+    name = "deploy-llc-watcher"
+    start_trigger = "StartWithPrevious"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "#{deployment_condition}"
+            Octopus.Action.DeployRelease.ProjectId = "llc-watcher"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "save-version-to-ssm" {
+    name = "Save Version to SSM"
+
+    action {
+        action_type = "Octopus.AwsRunScript"
+        properties = {
+            Octopus.Action.Aws.AssumedRoleArn = "arn:aws:iam::#{AWS Account Number}:role/bb-pilot"
+            Octopus.Action.Aws.AssumedRoleSession = "OctopusDeploy"
+            Octopus.Action.Aws.AssumeRole = "False"
+            Octopus.Action.Aws.Region = "#{AWS Region}"
+            Octopus.Action.AwsAccount.UseInstanceRole = "False"
+            Octopus.Action.AwsAccount.Variable = "Tenant AWS Account"
+            Octopus.Action.RunOnServer = "true"
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                CLIENT_SLUG=$(get_octopusvariable "client_slug")
+                VERSION=$(get_octopusvariable "Octopus.Release.Number")
+                PARAMETER_NAME="/$CLIENT_SLUG/release-version"
+                
+                aws ssm put-parameter --type String --overwrite --name $PARAMETER_NAME --value "$VERSION" 
+                
+                aws ssm add-tags-to-resource --resource-type Parameter --resource-id $PARAMETER_NAME --tags "Key=stack,Value=$CLIENT_SLUG"
+                EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+            OctopusUseBundledTooling = "False"
+        }
+        worker_pool_variable = ""
+
+        container {
+            feed = "dockerhub"
+            image = "#{octopus_docker_image_tag}"
+        }
+    }
+}
+
+step "slack-notify-deployment" {
+    condition = "Always"
+    name = "Slack - Notify Deployment"
+
+    action {
+        environments = ["rc", "production"]
+        properties = {
+            Channel = "#{slack_notification_channel}"
+            HookUrl = "#{slack_notification_webhook_url}"
+            IconUrl = "https://octopus.com/content/resources/favicon.png"
+            IncludeMachineName = "False"
+            Octopus.Action.Template.Id = "ActionTemplates-322"
+            Octopus.Action.Template.Version = "12"
+            Username = "Octopus Deploy"
+            UseServerUri = "True"
+        }
+        worker_pool = "hosted-ubuntu"
+    }
+}
+
+step "smoke-test" {
+    name = "deploy-smoke-test"
+
+    action {
+        action_type = "Octopus.DeployRelease"
+        properties = {
+            Octopus.Action.DeployRelease.DeploymentCondition = "Always"
+            Octopus.Action.DeployRelease.ProjectId = "smoke-test"
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}

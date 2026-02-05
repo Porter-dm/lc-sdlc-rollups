@@ -1,0 +1,22 @@
+[
+  {
+    "name": "biobright-webclient",
+    "version": "3.18.0.1896-BBR-2928-fileset-annotation+178dd13"
+  },
+  {
+    "name": "bioflow-parsers",
+    "version": "1.15.0.5056+1efe0e8"
+  },
+  {
+    "name": "node-bio-bright",
+    "version": "3.30.0.3514+c0f4934"
+  },
+  {
+    "name": "installer-windows",
+    "version": "5.7.0.505+1ce4e0b"
+  },
+  {
+    "name": "bb-terraform",
+    "version": "1.14.1.851+988952d"
+  }
+]

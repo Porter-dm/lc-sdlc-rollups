@@ -1,0 +1,86 @@
+[
+  {
+    "name": "bb-terraform",
+    "version": "25.13.0.1607+729181a"
+  },
+  {
+    "name": "hotfolder-microservices",
+    "version": "1.18.0.712+23cd378"
+  },
+  {
+    "name": "populate-data-models-bucket",
+    "version": "26.01.0.8491+07d072d"
+  },
+  {
+    "name": "bioflow-parsers",
+    "version": "26.01.0.8491+07d072d"
+  },
+  {
+    "name": "Databricks Definitions",
+    "version": "26.01.0.8491+07d072d"
+  },
+  {
+    "name": "databricks-ingestion",
+    "version": "26.01.0.2401+d400f7b"
+  },
+  {
+    "name": "gozip",
+    "version": "2.11.0.153+77b3241"
+  },
+  {
+    "name": "node-bio-bright",
+    "version": "3.44.0.6062+255fdb6"
+  },
+  {
+    "name": "biobright-webclient",
+    "version": "3.29.0.3841+e1bf295"
+  },
+  {
+    "name": "swagger-ui",
+    "version": "2.12.0.426+06a2f28"
+  },
+  {
+    "name": "lambda-auth0-audit-log",
+    "version": "1.13.0.511+05ae5c9"
+  },
+  {
+    "name": "bb-monitoring-datadog",
+    "version": "25.13.0.429+cc0dd8a"
+  },
+  {
+    "name": "s3-watcher",
+    "version": "1.11.0.142+56de8b6"
+  },
+  {
+    "name": "llc-watcher",
+    "version": "1.9.0.280+4932b56"
+  },
+  {
+    "name": "llc-app-generator",
+    "version": "25.11.0.692+28f34d4-build5"
+  },
+  {
+    "name": "installer-windows",
+    "version": "5.13.0.852+a352254"
+  },
+  {
+    "name": "installer-linux",
+    "version": "5.9.0.607+aaef8ec"
+  },
+  {
+    "name": "populate-secret",
+    "version": "25.13.0.1607+729181a"
+  },
+  {
+    "name": "smoke-test",
+    "version": "26.01.0.8491+07d072d"
+  },
+  {
+    "name": "installer-macos-arm64",
+    "version": "5.13.0.852+a352254"
+  },
+  {
+    "name": "installer-macos-x64",
+    "version": "5.13.0.852+a352254"
+  }
+]

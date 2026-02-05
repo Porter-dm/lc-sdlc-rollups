@@ -1,0 +1,10 @@
+[
+  {
+    "name": "bb-terraform",
+    "version": "1.14.1.851+988952d"
+  },
+  {
+    "name": "bioflow-parsers",
+    "version": "1.15.0.5056+1efe0e8"
+  }
+]

@@ -1,0 +1,19 @@
+name: Tagged Release
+run-name: Tagged Release for ${{ github.actor }}
+on: 
+  push:
+    tags:
+      - '*'
+
+jobs:
+  build:
+    name: Testing
+    runs-on: ubuntu-latest
+    steps:
+
+      - uses: biobright/lc-build-action-postbuild/actions/release@main
+        with:
+          TAG: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GH_WRITE_ROLLUP }}
+          OCTOPUS_URL: ${{ secrets.OCTOPUS_URL }}
+          OCTOPUS_TOKEN: ${{ secrets.OCTOPUS_API_KEY }}

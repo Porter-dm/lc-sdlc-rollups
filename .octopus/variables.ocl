@@ -1,0 +1,25 @@
+variable "deployment_condition" {
+    value "IfNotCurrentVersion" {
+        description = "Force Redeploy"
+
+        prompt {
+            description = "force a redeploy for every project"
+            display_settings = {
+                Octopus.ControlType = "Select"
+                Octopus.SelectOptions = <<-EOT
+                    IfNotCurrentVersion|false
+                    Always|true
+                    EOT
+            }
+            label = "Force Redeploy"
+        }
+    }
+}
+
+variable "OctopusPrintVariables" {
+    value "true" {}
+}
+
+variable "OctopusPrintEvaluatedVariables" {
+    value "true" {}
+}
